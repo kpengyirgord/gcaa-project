@@ -1,0 +1,56 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks: [gcaa_net]
+
+  licensing:
+    build: ./licensing
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_HOST: ${POSTGRES_HOST}
+    depends_on:
+      - postgres
+    networks: [gcaa_net]
+
+  aim-notam:
+    build: ./aim-notam
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_HOST: ${POSTGRES_HOST}
+      PORT: 8080
+    depends_on:
+      - postgres
+    networks: [gcaa_net]
+
+  ops-dashboard:
+    build: ./ops-dashboard
+    networks: [gcaa_net]
+
+  reverse-proxy:
+    build: ./reverse-proxy
+    ports:
+      - "80:80"
+    depends_on:
+      - licensing
+      - aim-notam
+      - ops-dashboard
+    networks: [gcaa_net]
+
+networks:
+  gcaa_net:
+
+volumes:
+  pgdata:
